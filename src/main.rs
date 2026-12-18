@@ -38,6 +38,8 @@ async fn main() -> Result<()> {
         Commands::New(args) => handle_new(args).await?,
         Commands::Send(args) => handle_send(args).await?,
         Commands::Read(args) => handle_read(args).await?,
+        Commands::Channel(sub) => kuroko::chats::handle_channel(sub).await?,
+        Commands::Group(sub) => kuroko::chats::handle_group(sub).await?,
     }
 
     Ok(())

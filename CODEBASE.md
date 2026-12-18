@@ -15,9 +15,30 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ## 3. Module & Interface Skeleton
 
-### `src/cli.rs` (Role: cli, Lines: 271)
+### `src/chats.rs` (Role: general, Lines: 225)
+- **Responsibility**: Core general logic in src/chats.rs
+- **Imports**: use crate :: cli :: { ChannelSubcommands , GroupSubcommands , SpaceCreateArgs , SpaceDeleteArgs , SpaceListArgs , } , use crate :: infra :: mtproto :: { connect_authorized , create_space , delete_space , list_spaces , resolve_space , CreateSpaceParams , SpaceInfo , } , use anyhow :: { bail , Result } , use colored :: Colorize , use serde :: Serialize 
+- **Public Functions & Signatures**:
+  ```rust
+  async fn handle_channel (sub : ChannelSubcommands) -> Result < () >
+  async fn handle_group (sub : GroupSubcommands) -> Result < () >
+  ```
+
+### `src/cli/chats.rs` (Role: cli, Lines: 77)
+- **Responsibility**: Core cli logic in src/cli/chats.rs
+- **Imports**: use clap :: { Args , Subcommand } 
+- **Types & Enums**:
+  ```rust
+  pub enum ChannelSubcommands
+  pub enum GroupSubcommands
+  pub struct SpaceCreateArgs
+  pub struct SpaceDeleteArgs
+  pub struct SpaceListArgs
+  ```
+
+### `src/cli.rs` (Role: cli, Lines: 282)
 - **Responsibility**: Core cli logic in src/cli.rs
-- **Imports**: use clap :: { Args , Parser , Subcommand } , use std :: path :: PathBuf 
+- **Imports**: pub use chats :: * , use clap :: { Args , Parser , Subcommand } , use std :: path :: PathBuf 
 - **Types & Enums**:
   ```rust
   pub struct Cli
@@ -181,6 +202,17 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn extract_token_from_botfather_response (text : & str) -> Option < String >
   ```
 
+### `src/infra/mtproto/channels.rs` (Role: infra, Lines: 322)
+- **Responsibility**: Core infra logic in src/infra/mtproto/channels.rs
+- **Imports**: use super :: space_types :: { normalize_username , parse_target_id , to_bot_api_id , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } , use anyhow :: { bail , Context , Result } , use grammers_client :: peer :: Peer , use grammers_client :: { tl , Client } 
+- **Public Functions & Signatures**:
+  ```rust
+  async fn create_space (client : & Client , params : CreateSpaceParams < '_ >) -> Result < SpaceInfo >
+  async fn list_spaces (client : & Client , want_group : bool) -> Result < Vec < SpaceInfo > >
+  async fn resolve_space (client : & Client , target : & str , want_group : bool ,) -> Result < ResolvedSpace >
+  async fn delete_space (client : & Client , space : & ResolvedSpace) -> Result < () >
+  ```
+
 ### `src/infra/mtproto/chat.rs` (Role: infra, Lines: 145)
 - **Responsibility**: Core infra logic in src/infra/mtproto/chat.rs
 - **Imports**: use crate :: infra :: config :: KurokoConfig , use crate :: infra :: mtproto :: MtprotoEngine , use anyhow :: { bail , Context , Result } , use grammers_client :: message :: Message , use grammers_client :: tl , use grammers_client :: Client , use grammers_session :: types :: PeerRef , use std :: time :: { Duration , Instant } , use tokio :: time :: sleep 
@@ -216,18 +248,37 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn load_or_create_session < P : AsRef < Path > > (path : P) -> Result < Arc < SqliteSession > >
   ```
 
-### `src/infra/mtproto.rs` (Role: infra, Lines: 8)
+### `src/infra/mtproto/space_types.rs` (Role: infra, Lines: 125)
+- **Responsibility**: Core infra logic in src/infra/mtproto/space_types.rs
+- **Imports**: use anyhow :: { bail , Result } , use serde :: Serialize 
+- **Types & Enums**:
+  ```rust
+  pub enum SpaceKind
+  pub struct SpaceInfo
+  pub struct CreateSpaceParams
+  pub enum DeleteTarget
+  pub struct ResolvedSpace
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  const fn label (self) -> & 'static str
+  fn normalize_username (raw : & str) -> Result < String >
+  fn parse_target_id (raw : & str) -> Option < i64 >
+  const fn to_bot_api_id (bare_id : i64 , kind : SpaceKind) -> i64
+  ```
+
+### `src/infra/mtproto.rs` (Role: infra, Lines: 15)
 - **Responsibility**: Core infra logic in src/infra/mtproto.rs
-- **Imports**: pub use botfather :: BotFatherClient , pub use chat :: { connect_authorized , read_latest , resolve_peer , send_and_wait } , pub use client :: MtprotoEngine 
+- **Imports**: pub use botfather :: BotFatherClient , pub use channels :: { create_space , delete_space , list_spaces , resolve_space } , pub use chat :: { connect_authorized , read_latest , resolve_peer , send_and_wait } , pub use client :: MtprotoEngine , pub use space_types :: { normalize_username , parse_target_id , to_bot_api_id , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } 
 
 ### `src/infra.rs` (Role: infra, Lines: 7)
 - **Responsibility**: Core infra logic in src/infra.rs
 - **Imports**: pub use config :: KurokoConfig , pub use http :: BotApiClient , pub use mtproto :: MtprotoEngine 
 
-### `src/lib.rs` (Role: general, Lines: 6)
+### `src/lib.rs` (Role: general, Lines: 7)
 - **Responsibility**: Core general logic in src/lib.rs
 
-### `src/main.rs` (Role: general, Lines: 334)
+### `src/main.rs` (Role: general, Lines: 336)
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use anyhow :: { Context , Result } , use clap :: Parser , use colored :: Colorize , use kuroko :: cli :: { ApplyArgs , Cli , Commands , DiffArgs , InitArgs , ListArgs , LoginArgs , NewArgs , ReadArgs , SendArgs , } , use kuroko :: controller :: { apply_action , compute_single_diff , select_target_bots } , use kuroko :: domain :: diff :: BotDiff , use kuroko :: domain :: spec :: BotsConfig , use kuroko :: infra :: config :: KurokoConfig , use kuroko :: infra :: http :: BotApiClient , use kuroko :: infra :: mtproto :: { BotFatherClient , MtprotoEngine } , use kuroko :: ui :: table :: FleetBotRow , use kuroko :: ui :: { render_diff , render_fleet_table } , use std :: fs , use std :: time :: Duration 
 

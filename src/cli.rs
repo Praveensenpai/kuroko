@@ -1,3 +1,6 @@
+mod chats;
+pub use chats::*;
+
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -46,6 +49,14 @@ pub enum Commands {
 
     /// Print the latest messages from a chat without sending anything
     Read(ReadArgs),
+
+    /// Create, list, or delete Telegram channels
+    #[command(subcommand)]
+    Channel(ChannelSubcommands),
+
+    /// Create, list, or delete Telegram groups (supergroups)
+    #[command(subcommand)]
+    Group(GroupSubcommands),
 
     /// Generate a starter bots.toml template
     Init(InitArgs),
