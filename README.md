@@ -133,7 +133,7 @@ kuroko apply
 kuroko list
 ```
 
-### BotFather & User Messaging
+### BotFather, User Messaging & Self-Update
 
 ```bash
 # Create a new bot via @BotFather
@@ -142,6 +142,10 @@ kuroko new --name "My Bot" --username my_new_bot
 # Send a message and read replies
 kuroko send @BotFather "/mybots"
 kuroko read @BotFather -n 5
+
+# Check for or install the latest kuroko release
+kuroko update --check
+kuroko update
 ```
 
 ---

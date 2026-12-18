@@ -19,6 +19,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-gnu
+          components: clippy, rustfmt
+
+      - name: Format & Clippy check
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --all-targets
 
       - name: Build Release Binary
         run: cargo build --release --target x86_64-unknown-linux-gnu

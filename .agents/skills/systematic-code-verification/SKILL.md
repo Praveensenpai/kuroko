@@ -63,6 +63,7 @@ Passing test files (`test.ts`, `test.py`, `test.rs`) is never enough if the appl
    - If the program creates or modifies files, actively inspect the results (`cat`, `head`, `ls -la`, `view_file`) and display the proof.
    - For web services or APIs, execute real HTTP requests (`curl`, `urllib`, etc.) and verify status codes and response bodies.
 4. **Boundary & Negative Testing**: Execute at least one edge case (e.g. invalid arguments, missing files, malformed inputs) to verify graceful error handling.
+5. **Doc & Index Sync Check**: Before declaring completion, verify `CODEBASE.md` (`karakuri digest .`), `README.md`, and any affected `.md` files (`SKILL.md`, `DESIGN.md`) are updated to match your changes.
 
 ---
 

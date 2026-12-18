@@ -103,7 +103,10 @@ Before tagging or creating a release:
    - **Rust (Preferred — Zero/Low Local CPU)**: Ensure `.github/workflows/` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --all-targets`. Use `rbuild --clippy` / `rbuild --test` (or GitHub Actions CI) instead of heavy local `cargo test` / `cargo build --release` runs. Only run lightweight local `cargo fmt --check` or targeted checks when remote runners are unavailable.
    - **System Binary Updates**: When updating the binary on the local machine after a release, download the pre-built binary from GitHub Releases (e.g. `gh release download` or `install.sh`) instead of compiling `--release` locally.
    - **Python**: `uv run pytest && uv run ruff check && uv run ruff format --check && uv run mypy .`
-2. **Bump Semantic Version (`vX.Y.Z`, max 2-digit patch)**:
+2. **Sync Docs & Semantic Index (Mandatory Before Tagging)**:
+   - Run `karakuri digest .` (or update `CODEBASE.md`) if source files, modules, or signatures changed.
+   - Update `README.md` (features, CLI commands, flags, install, showcase) and any other affected `.md` docs (`SKILL.md`, `DESIGN.md`) so the released docs match the new version.
+3. **Bump Semantic Version (`vX.Y.Z`, max 2-digit patch)**:
    - Choose the bump based on change scope:
      - **Patch (`Z + 1`)**: Bug fixes, small tweaks, or docs (`v0.0.10` -> `v0.0.11`).
      - **Minor (`Y + 1, Z = 0`)**: New features or meaningful additions (`v0.0.10` -> `v0.1.0`).

@@ -1,6 +1,7 @@
 mod chats;
 pub use chats::*;
 
+use crate::domain::UpdateOptions;
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -60,6 +61,9 @@ pub enum Commands {
 
     /// Generate a starter bots.toml template
     Init(InitArgs),
+
+    /// Check for and install the latest kuroko release from GitHub
+    Update(UpdateArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -279,4 +283,28 @@ pub struct InitArgs {
     /// Output file path for initial configuration
     #[arg(short, long, default_value = "bots.toml")]
     pub output: PathBuf,
+}
+
+#[derive(Debug, Args, Clone, Default)]
+pub struct UpdateArgs {
+    /// Report whether an update is available without installing it
+    #[arg(long)]
+    pub check: bool,
+
+    /// Reinstall even when already on the latest release
+    #[arg(long)]
+    pub force: bool,
+
+    /// Output result as JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl UpdateArgs {
+    pub fn to_domain_options(&self) -> UpdateOptions {
+        UpdateOptions {
+            check_only: self.check,
+            force: self.force,
+        }
+    }
 }

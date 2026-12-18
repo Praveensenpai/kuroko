@@ -108,9 +108,11 @@ kuroko channel add @<channel> @alice --json
 kuroko group remove "<Title>" @alice --yes --json
 ```
 
-### E. Fleet Overview Dashboard
+### E. Fleet Overview & Self-Update
 ```bash
 kuroko list
+kuroko update --check --json
+kuroko update
 ```
 
 ---

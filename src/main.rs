@@ -3,6 +3,7 @@ use clap::Parser;
 use colored::Colorize;
 use kuroko::cli::{
     ApplyArgs, Cli, Commands, DiffArgs, InitArgs, ListArgs, LoginArgs, NewArgs, ReadArgs, SendArgs,
+    UpdateArgs,
 };
 use kuroko::controller::{apply_action, compute_single_diff, select_target_bots};
 use kuroko::domain::diff::BotDiff;
@@ -10,8 +11,9 @@ use kuroko::domain::spec::BotsConfig;
 use kuroko::infra::config::KurokoConfig;
 use kuroko::infra::http::BotApiClient;
 use kuroko::infra::mtproto::{BotFatherClient, MtprotoEngine};
+use kuroko::infra::Updater;
 use kuroko::ui::table::FleetBotRow;
-use kuroko::ui::{render_diff, render_fleet_table};
+use kuroko::ui::{print_update_report, render_diff, render_fleet_table};
 use std::fs;
 use std::time::Duration;
 
@@ -40,6 +42,7 @@ async fn main() -> Result<()> {
         Commands::Read(args) => handle_read(args).await?,
         Commands::Channel(sub) => kuroko::chats::handle_channel(sub).await?,
         Commands::Group(sub) => kuroko::chats::handle_group(sub).await?,
+        Commands::Update(args) => handle_update(&args).await?,
     }
 
     Ok(())
@@ -332,5 +335,18 @@ async fn handle_read(args: ReadArgs) -> Result<()> {
     let client = engine.client();
     let peer = kuroko::infra::mtproto::resolve_peer(client, &args.peer).await?;
     kuroko::infra::mtproto::read_latest(client, peer, args.count).await?;
+    Ok(())
+}
+
+async fn handle_update(args: &UpdateArgs) -> Result<()> {
+    if !args.json {
+        println!("  \u{25c7}  Checking for the latest Kuroko release...");
+    }
+    let outcome = Updater::run(&args.to_domain_options()).await?;
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&outcome)?);
+    } else {
+        print_update_report(&outcome);
+    }
     Ok(())
 }

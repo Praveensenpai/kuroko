@@ -59,9 +59,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   pub struct SpaceRemoveArgs
   ```
 
-### `src/cli.rs` (Role: cli, Lines: 282)
+### `src/cli.rs` (Role: cli, Lines: 310)
 - **Responsibility**: Core cli logic in src/cli.rs
-- **Imports**: pub use chats :: * , use clap :: { Args , Parser , Subcommand } , use std :: path :: PathBuf 
+- **Imports**: pub use chats :: * , use crate :: domain :: UpdateOptions , use clap :: { Args , Parser , Subcommand } , use std :: path :: PathBuf 
 - **Types & Enums**:
   ```rust
   pub struct Cli
@@ -82,6 +82,11 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   pub struct SendArgs
   pub struct ReadArgs
   pub struct InitArgs
+  pub struct UpdateArgs
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn to_domain_options (& self) -> UpdateOptions
   ```
 
 ### `src/controller.rs` (Role: general, Lines: 200)
@@ -138,9 +143,18 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn validate (& self , bot_id : & str) -> Result < () >
   ```
 
-### `src/domain.rs` (Role: domain, Lines: 5)
+### `src/domain/update.rs` (Role: domain, Lines: 29)
+- **Responsibility**: Core domain logic in src/domain/update.rs
+- **Imports**: use serde :: Serialize , use std :: path :: PathBuf 
+- **Types & Enums**:
+  ```rust
+  pub struct UpdateOptions
+  pub enum UpdateOutcome
+  ```
+
+### `src/domain.rs` (Role: domain, Lines: 7)
 - **Responsibility**: Core domain logic in src/domain.rs
-- **Imports**: pub use diff :: { BotDiff , DiffAction , FieldDiff } , pub use spec :: { BotSpec , BotsConfig , CommandSpec } 
+- **Imports**: pub use diff :: { BotDiff , DiffAction , FieldDiff } , pub use spec :: { BotSpec , BotsConfig , CommandSpec } , pub use update :: { UpdateOptions , UpdateOutcome } 
 
 ### `src/infra/config.rs` (Role: infra, Lines: 117)
 - **Responsibility**: Core infra logic in src/infra/config.rs
@@ -317,16 +331,51 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core infra logic in src/infra/mtproto.rs
 - **Imports**: pub use admin :: { add_space_members , remove_space_member , resolve_user , set_space_admin , ResolvedUser , } , pub use botfather :: BotFatherClient , pub use channels :: { create_space , delete_space , list_spaces , resolve_space } , pub use chat :: { connect_authorized , read_latest , resolve_peer , send_and_wait } , pub use client :: MtprotoEngine , pub use space_types :: { extract_invite_hash , extract_tme_username , normalize_username , parse_target_id , to_bot_api_id , AdminRight , AdminRightsSpec , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } 
 
-### `src/infra.rs` (Role: infra, Lines: 7)
+### `src/infra/updater/asset.rs` (Role: infra, Lines: 135)
+- **Responsibility**: Core infra logic in src/infra/updater/asset.rs
+- **Imports**: use anyhow :: { bail , Context , Result } , use sha2 :: { Digest , Sha256 } , use std :: fmt :: Write as _ , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn http_client () -> Result < reqwest :: Client >
+  async fn latest_tag (client : & reqwest :: Client) -> Result < String >
+  fn asset_name () -> Result < String >
+  async fn download (client : & reqwest :: Client , tag : & str , asset : & str) -> Result < Vec < u8 > >
+  async fn verify (client : & reqwest :: Client , tag : & str , asset : & str , archive : & [u8] ,) -> Result < () >
+  fn check_checksum (artifact : & str , expected : & str , archive : & [u8]) -> Result < () >
+  ```
+
+### `src/infra/updater/replace.rs` (Role: infra, Lines: 153)
+- **Responsibility**: Core infra logic in src/infra/updater/replace.rs
+- **Imports**: use anyhow :: { bail , Context , Result } , use std :: fs , use std :: io :: { self , Cursor , Read } , use std :: os :: unix :: fs :: PermissionsExt , use std :: path :: { Path , PathBuf } 
+- **Public Functions & Signatures**:
+  ```rust
+  fn extract_binary (asset : & str , archive : & [u8]) -> Result < Vec < u8 > >
+  fn replace_binary (target : & Path , bytes : & [u8]) -> io :: Result < () >
+  fn sync_secondaries (primary : & Path)
+  ```
+
+### `src/infra/updater.rs` (Role: infra, Lines: 82)
+- **Responsibility**: Core infra logic in src/infra/updater.rs
+- **Imports**: use crate :: domain :: { UpdateOptions , UpdateOutcome } , use anyhow :: { bail , Context , Result } , use std :: io :: ErrorKind , use std :: path :: { Path , PathBuf } 
+- **Types & Enums**:
+  ```rust
+  pub struct Updater
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  async fn run (opts : & UpdateOptions) -> Result < UpdateOutcome >
+  ```
+
+### `src/infra.rs` (Role: infra, Lines: 9)
 - **Responsibility**: Core infra logic in src/infra.rs
-- **Imports**: pub use config :: KurokoConfig , pub use http :: BotApiClient , pub use mtproto :: MtprotoEngine 
+- **Imports**: pub use config :: KurokoConfig , pub use http :: BotApiClient , pub use mtproto :: MtprotoEngine , pub use updater :: Updater 
 
 ### `src/lib.rs` (Role: general, Lines: 7)
 - **Responsibility**: Core general logic in src/lib.rs
 
-### `src/main.rs` (Role: general, Lines: 336)
+### `src/main.rs` (Role: general, Lines: 352)
 - **Responsibility**: Core general logic in src/main.rs
-- **Imports**: use anyhow :: { Context , Result } , use clap :: Parser , use colored :: Colorize , use kuroko :: cli :: { ApplyArgs , Cli , Commands , DiffArgs , InitArgs , ListArgs , LoginArgs , NewArgs , ReadArgs , SendArgs , } , use kuroko :: controller :: { apply_action , compute_single_diff , select_target_bots } , use kuroko :: domain :: diff :: BotDiff , use kuroko :: domain :: spec :: BotsConfig , use kuroko :: infra :: config :: KurokoConfig , use kuroko :: infra :: http :: BotApiClient , use kuroko :: infra :: mtproto :: { BotFatherClient , MtprotoEngine } , use kuroko :: ui :: table :: FleetBotRow , use kuroko :: ui :: { render_diff , render_fleet_table } , use std :: fs , use std :: time :: Duration 
+- **Imports**: use anyhow :: { Context , Result } , use clap :: Parser , use colored :: Colorize , use kuroko :: cli :: { ApplyArgs , Cli , Commands , DiffArgs , InitArgs , ListArgs , LoginArgs , NewArgs , ReadArgs , SendArgs , UpdateArgs , } , use kuroko :: controller :: { apply_action , compute_single_diff , select_target_bots } , use kuroko :: domain :: diff :: BotDiff , use kuroko :: domain :: spec :: BotsConfig , use kuroko :: infra :: config :: KurokoConfig , use kuroko :: infra :: http :: BotApiClient , use kuroko :: infra :: mtproto :: { BotFatherClient , MtprotoEngine } , use kuroko :: infra :: Updater , use kuroko :: ui :: table :: FleetBotRow , use kuroko :: ui :: { print_update_report , render_diff , render_fleet_table } , use std :: fs , use std :: time :: Duration 
 
 ### `src/mutate.rs` (Role: general, Lines: 299)
 - **Responsibility**: Core general logic in src/mutate.rs
@@ -361,9 +410,17 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_fleet_table (rows : & [FleetBotRow])
   ```
 
-### `src/ui.rs` (Role: tui, Lines: 5)
+### `src/ui/update_report.rs` (Role: tui, Lines: 51)
+- **Responsibility**: Core tui logic in src/ui/update_report.rs
+- **Imports**: use crate :: domain :: UpdateOutcome , use colored :: Colorize 
+- **Public Functions & Signatures**:
+  ```rust
+  fn print_update_report (outcome : & UpdateOutcome)
+  ```
+
+### `src/ui.rs` (Role: tui, Lines: 7)
 - **Responsibility**: Core tui logic in src/ui.rs
-- **Imports**: pub use diff_view :: render_diff , pub use table :: render_fleet_table 
+- **Imports**: pub use diff_view :: render_diff , pub use table :: render_fleet_table , pub use update_report :: print_update_report 
 
 ## 4. Execution Lifecycle Trace
 1. **Startup**: Entrypoint parses CLI flags & dispatches command.
