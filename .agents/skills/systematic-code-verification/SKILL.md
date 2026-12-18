@@ -29,22 +29,17 @@ Eliminates the "fire-and-forget" assumption antipattern. Enforces rigorous, evid
 
 ## 2. The 3-Phase Verification Cycle (Mandatory Before Completion)
 
-Every code change, bugfix, or feature implementation must pass through all applicable phases of the verification cycle before completion:
-
-```text
-┌───────────────────────┐     ┌───────────────────────┐     ┌───────────────────────┐
-│        Phase 1        │     │        Phase 2        │     │        Phase 3        │
-│   Static Validation   │ ──> │    Test Execution     │ ──> │  Live Runtime Smoke   │
-│  (Compile, Lint, Typ) │     │ (Unit & Integrations) │     │  (CLI, Exec, Output)  │
-└───────────────────────┘     └───────────────────────┘     └───────────────────────┘
-```
+Every code change, bugfix, or feature implementation must pass through all three applicable phases in order:
+1. **Phase 1 — Static Validation** (compile, lint, typecheck)
+2. **Phase 2 — Test Execution** (unit and integration suites)
+3. **Phase 3 — Live Runtime Smoke Test** (real binary/CLI/HTTP execution and side-effect check)
 
 ### Phase 1: Static Validation & Compilation
 Code must build cleanly with **zero warnings and zero errors**:
 
 | Language / Stack | Mandatory Static Check Commands |
 | :--- | :--- |
-| **Rust** | `cargo check --all-targets`<br>`cargo clippy --all-targets -- -D warnings`<br>`cargo fmt --check` |
+| **Rust** | `rbuild --check` / `rbuild --clippy` (or CI)<br>Local fallback: `cargo check --all-targets`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` |
 | **Python** | `uv run ruff check`<br>`uv run mypy .`<br>`uv run ruff format --check` |
 | **TypeScript / JS** | `npx tsc --noEmit`<br>`npm run lint` or `npx eslint .` |
 | **Go** | `go vet ./...`<br>`golangci-lint run` |
@@ -53,7 +48,7 @@ Code must build cleanly with **zero warnings and zero errors**:
 
 ### Phase 2: Automated Test Execution
 Run automated test suites to ensure zero regressions and positive validation:
-- **Rust**: `cargo test --all-targets`
+- **Rust**: Prefer `rbuild --test` or GitHub Actions CI (`cargo test --all-targets`) to minimize local CPU usage; run local `cargo test --all-targets` only if remote/CI is unavailable. Ensure `.github/workflows/` runs `fmt`, `clippy`, and `test` on Rust repos.
 - **Python**: `uv run pytest -v`
 - **TypeScript / JS**: `npm test` or `pnpm test` or `bun test`
 - **Go**: `go test -v ./...`
@@ -83,16 +78,16 @@ Every completion message must explicitly show the evidence of verification:
 
 #### Example Proof Block:
 ```text
-✅ Phase 1 (Static Validation):
+Phase 1 (Static Validation):
    Command: cargo clippy --all-targets -- -D warnings
-   Output:  Checking karakuri v0.6.5 (/path/to/karakuri)
+   Output:  Checking karakuri v0.7.0 (/path/to/karakuri)
             Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.42s (0 warnings, clean)
 
-✅ Phase 2 (Test Execution):
+Phase 2 (Test Execution):
    Command: cargo test --all-targets
    Output:  test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
-✅ Phase 3 (Live Runtime Smoke Test):
+Phase 3 (Live Runtime Smoke Test):
    Command: ./target/debug/karakuri audit .
    Output:  Exit code: 0
             ┌──────────────────────────────────────────────┐

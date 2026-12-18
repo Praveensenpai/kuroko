@@ -17,11 +17,13 @@ The `karakuri` skill instructs AI coding agents on how to leverage the standalon
 
 Agents MUST invoke `karakuri` commands during the following development lifecycle stages:
 
-1. **Phase 1 Verification (Mandatory Audit)**:
+1. **Project Entry (Mandatory Latest Rules & Skills Update)**:
+   - Before planning or editing code in any project, run `karakuri update`, `karakuri ensure .`, `karakuri install -g -r -y`, and (when local rule files exist) `karakuri install -p -r -y` so outdated rules and skills are replaced with the latest embedded versions.
+2. **Phase 1 Verification (Mandatory Audit)**:
    - Before declaring any coding task, refactor, or bug fix complete, run `karakuri audit .` to guarantee zero line bloat, nesting violations, or clippy warnings.
-2. **End-of-Iteration Indexing (Mandatory Digest)**:
+3. **End-of-Iteration Indexing (Mandatory Digest)**:
    - Whenever source files, structs, enums, or functions are created, renamed, or modified, run `karakuri digest .` to automatically synchronize `CODEBASE.md`.
-3. **Multi-Agent Setup & Sync**:
+4. **Multi-Agent Setup & Sync**:
    - When setting up a new machine or updating custom skills, run `karakuri sync` to propagate skills across Antigravity, OpenCode, Claude, and Codex environments.
 
 ---
@@ -49,7 +51,7 @@ karakuri audit . --no-clippy
 - **File Length**: Maximum 400 lines per file (flags `FileTooLong`).
 - **Function Length**: Maximum 60 lines per function or method (flags `FunctionTooLong`).
 - **Nesting Depth**: Maximum 3 nested blocks (flags `NestingTooDeep`).
-- **Forbidden Patterns**: Flags `#[allow(dead_code)]` and `#[allow(unused)]`.
+- **Forbidden Patterns**: Flags all warning-suppression attributes (`#[allow(...)]`, `#![allow(...)]`, `#[expect(...)]`, `#![expect(...)]`).
 - **Documentation**: Flags missing `CODEBASE.md` and missing `README.md`.
 - **Compiler / Linter**: Runs `cargo clippy --all-targets -- -D warnings` and captures errors.
 
@@ -124,12 +126,12 @@ karakuri ensure /path/to/project
 
 | Stack | Skills installed |
 | :--- | :--- |
-| **Generic** (always) | `aesthetic-readme-craft`, `git-release-craft`, `git-repo-craft`, `codebase-digest`, `systematic-code-verification`, `karakuri`, `unslop` |
-| **Rust** | `rust-clean-code` |
+| **Generic** (always) | `aesthetic-readme-craft`, `git-release-craft`, `git-repo-craft`, `codebase-digest`, `systematic-code-verification`, `karakuri`, `unslop`, `opendesignmd` |
+| **Rust** | `rust-clean-code`, `rbuild` |
 | **Python** | `python-clean-code`, `rust-style-python` |
-| **Mobile** | `compose-clean-code` |
+| **Mobile** | `compose-clean-code`, `android-app-testing` |
 | **Shell** | `bash-clean-code` |
-| **Optional** (never auto-selected) | `tayori`, `kuroko`, `cli-builder`, `frontend-design`, `web-design-guidelines`, `tui-design` |
+| **Optional** (never auto-selected) | `tayori`, `kuroko`, `telegram-bot`, `cli-builder`, `frontend-design`, `web-design-guidelines`, `tui-design`, `xerj` |
 
 Generic guardrails are always included. Python projects receive both `python-clean-code` and `rust-style-python`.
 
