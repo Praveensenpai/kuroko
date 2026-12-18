@@ -1,14 +1,15 @@
 ---
 name: kuroko
 description: >-
-  Manages, configures, and reconciles Telegram bots declaratively via the Kuroko (黒子) CLI.
+  Manages, configures, and reconciles Telegram bots, channels, and groups via the Kuroko (黒子) CLI.
   Use whenever inspecting bot fleets, updating bot command menus, editing bot bios/descriptions,
-  syncing avatars/video covers, or creating new bots via BotFather.
+  syncing avatars/video covers, creating new bots via BotFather, or creating, listing, and deleting
+  Telegram channels and groups.
 ---
 
-# `kuroko` (黒子) Telegram Bot Fleet Management Skill
+# `kuroko` (黒子) Telegram Fleet & Space Management Skill
 
-Automates the configuration, command synchronization, and lifecycle management of Telegram bots through the `kuroko` CLI. Enables AI agents to manage bot fleets declaratively with zero manual TOML editing.
+Automates declarative Telegram bot configuration, `@BotFather` provisioning, user-session messaging, and channel/group lifecycle operations through the `kuroko` CLI.
 
 ---
 
@@ -18,7 +19,8 @@ Automates the configuration, command synchronization, and lifecycle management o
 - **Updating Bot Metadata**: Updating bot display names, about text, short bios, or avatar media (`kuroko bot set <bot> ...`).
 - **Reconciling Desired vs Live State**: Computing diffs against Telegram servers and applying changes (`kuroko diff`, `kuroko apply --http-only`).
 - **Auto-Discovering Host Bots**: Automatically scanning host configuration files (`~/.config/ryoiki/telegram.json`, `~/.config/tayori/config.toml`) and pulling live state (`kuroko import --auto`).
-- **Provisioning New Bots**: Automating `/newbot` creation dialogues with `@BotFather` over MTProto (`kuroko new`).
+- **Provisioning New Bots & Chatting**: Automating `/newbot` via `@BotFather` (`kuroko new`), sending messages (`kuroko send`), and reading recent messages (`kuroko read`).
+- **Managing Channels & Groups**: Creating private/public channels or supergroups, listing dialogs, and deleting channels or groups via `kuroko channel` and `kuroko group`.
 
 ---
 
@@ -72,7 +74,30 @@ kuroko apply --http-only
 kuroko apply
 ```
 
-### D. Fleet Overview Dashboard
+### D. Channels & Groups (MTProto User Session)
+Requires an authenticated session (`kuroko login`):
+```bash
+# Create private channel (outputs ID, Bot API ID, and invite link)
+kuroko channel create "<Title>" --private --json
+
+# Create public channel
+kuroko channel create "<Title>" --public <username> --about "<Description>" --json
+
+# Create private or public supergroup
+kuroko group create "<Title>" --private --json
+kuroko group create "<Title>" --public <username> --json
+
+# List channels or groups from dialogs
+kuroko channel list --json
+kuroko group list --json
+
+# Preview or delete by @username, bare ID, -100... Bot API ID, or exact title
+kuroko channel delete -1001234567890 --dry-run --json
+kuroko channel delete -1001234567890 --yes --json
+kuroko group delete @<username> --yes --json
+```
+
+### E. Fleet Overview Dashboard
 ```bash
 kuroko list
 ```
@@ -83,7 +108,7 @@ kuroko list
 
 1. **Zero Manual Editing**: Never modify `bots.toml` using text replacement or manual file editing. Use `kuroko cmd add`, `kuroko cmd rm`, `kuroko bot set`, or `kuroko import`.
 2. **Safe Secrets (Zero Token Leaks)**: Always store bot tokens as environment references (e.g. `env:RYOIKI_BOT_TOKEN`, `env:TAYORI_BOT_TOKEN`) rather than hardcoding plaintext secrets in committed files.
-3. **Verify Diffs Before Applying**: Always run `kuroko diff` to inspect planned changes before executing `kuroko apply`.
+3. **Verify Diffs & Deletions Before Applying**: Always run `kuroko diff` before `kuroko apply`, and use `--dry-run` before passing `--yes` to `kuroko channel delete` or `kuroko group delete`.
 4. **Use `--http-only` for Headless Sync**: When updating commands, descriptions, or names without interactive user terminal presence, always pass `--http-only` to avoid blocking on MTProto 2FA login prompts.
 5. **Keep Commands Synchronized With Code**: Whenever adding a new bot command handler in application source code (e.g. `router.rs`), immediately register the command in Kuroko:
    ```bash
