@@ -1,5 +1,8 @@
 //! CLI handlers for `kuroko channel` and `kuroko group` commands.
 
+mod admin;
+mod members;
+
 use crate::cli::{
     ChannelSubcommands, GroupSubcommands, SpaceCreateArgs, SpaceDeleteArgs, SpaceListArgs,
 };
@@ -38,6 +41,10 @@ pub async fn handle_channel(sub: ChannelSubcommands) -> Result<()> {
         ChannelSubcommands::Create(args) => handle_create(args, false).await,
         ChannelSubcommands::Delete(args) => handle_delete(args, false).await,
         ChannelSubcommands::List(args) => handle_list(args, false).await,
+        ChannelSubcommands::Promote(args) => admin::handle_promote(args, false).await,
+        ChannelSubcommands::Demote(args) => admin::handle_demote(args, false).await,
+        ChannelSubcommands::Add(args) => members::handle_add(args, false).await,
+        ChannelSubcommands::Remove(args) => members::handle_remove(args, false).await,
     }
 }
 
@@ -47,6 +54,10 @@ pub async fn handle_group(sub: GroupSubcommands) -> Result<()> {
         GroupSubcommands::Create(args) => handle_create(args, true).await,
         GroupSubcommands::Delete(args) => handle_delete(args, true).await,
         GroupSubcommands::List(args) => handle_list(args, true).await,
+        GroupSubcommands::Promote(args) => admin::handle_promote(args, true).await,
+        GroupSubcommands::Demote(args) => admin::handle_demote(args, true).await,
+        GroupSubcommands::Add(args) => members::handle_add(args, true).await,
+        GroupSubcommands::Remove(args) => members::handle_remove(args, true).await,
     }
 }
 

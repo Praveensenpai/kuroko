@@ -91,10 +91,21 @@ kuroko group create "<Title>" --public <username> --json
 kuroko channel list --json
 kuroko group list --json
 
-# Preview or delete by @username, bare ID, -100... Bot API ID, or exact title
+# Preview or delete by invite link, @username, bare ID, -100... Bot API ID, or exact title
 kuroko channel delete -1001234567890 --dry-run --json
 kuroko channel delete -1001234567890 --yes --json
 kuroko group delete @<username> --yes --json
+
+# Promote/demote bots or users as channel/group admins (defaults to `post` on channels)
+kuroko channel promote "https://t.me/+<invite_hash>" @<bot_username> --json
+kuroko channel promote @<channel> @<bot_username> --rights post,edit,delete --json
+kuroko group promote "<Title>" @<bot_username> --all --json
+kuroko channel demote @<channel> @<bot_username> --yes --json
+
+# Add or remove members (groups accept bots and users; broadcast channels accept users, use promote for bots)
+kuroko group add "<Title>" @alice @<bot_username> --json
+kuroko channel add @<channel> @alice --json
+kuroko group remove "<Title>" @alice --yes --json
 ```
 
 ### E. Fleet Overview Dashboard

@@ -92,13 +92,24 @@ kuroko group create "Community Chat" --public my_community
 kuroko channel list
 kuroko group list
 
-# Preview or confirm deletion (by @username, ID, -100... Bot API ID, or exact title)
+# Preview or confirm deletion (by invite link, @username, ID, -100... Bot API ID, or exact title)
 kuroko channel delete -1001234567890 --dry-run
 kuroko channel delete -1001234567890 --yes
 kuroko group delete @my_community --yes
+
+# Promote or demote bots/users as channel or group admins
+kuroko channel promote "https://t.me/+MTuTsr5CT9c3YWNl" @my_bot
+kuroko channel promote @my_channel @my_bot --rights post,edit,delete --rank Publisher
+kuroko group promote "Team Chat" @my_bot --all
+kuroko channel demote @my_channel @my_bot --yes
+
+# Add or remove members (users or bots in groups; users in channels)
+kuroko group add "Team Chat" @alice @my_bot
+kuroko channel add @my_channel @alice
+kuroko group remove "Team Chat" @alice --yes
 ```
 
-All `channel` and `group` subcommands support `--json` for structured output, and `create` / `delete` support `--dry-run`.
+All `channel` and `group` subcommands support `--json`, and mutating actions support `--dry-run`.
 
 ### Bot Fleet & Commands
 

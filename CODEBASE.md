@@ -15,7 +15,25 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ## 3. Module & Interface Skeleton
 
-### `src/chats.rs` (Role: general, Lines: 225)
+### `src/chats/admin.rs` (Role: general, Lines: 246)
+- **Responsibility**: Core general logic in src/chats/admin.rs
+- **Imports**: use super :: members :: format_user_label , use crate :: cli :: { SpaceDemoteArgs , SpacePromoteArgs } , use crate :: infra :: mtproto :: { connect_authorized , resolve_space , resolve_user , set_space_admin , AdminRight , AdminRightsSpec , } , use anyhow :: { bail , Result } , use colored :: Colorize , use serde :: Serialize , use std :: collections :: BTreeSet 
+- **Public Functions & Signatures**:
+  ```rust
+  async fn handle_promote (args : SpacePromoteArgs , want_group : bool) -> Result < () >
+  async fn handle_demote (args : SpaceDemoteArgs , want_group : bool) -> Result < () >
+  ```
+
+### `src/chats/members.rs` (Role: general, Lines: 196)
+- **Responsibility**: Core general logic in src/chats/members.rs
+- **Imports**: use crate :: cli :: { SpaceAddArgs , SpaceRemoveArgs } , use crate :: infra :: mtproto :: { add_space_members , connect_authorized , normalize_username , remove_space_member , resolve_space , resolve_user , } , use anyhow :: { bail , Result } , use colored :: Colorize , use serde :: Serialize 
+- **Public Functions & Signatures**:
+  ```rust
+  async fn handle_add (args : SpaceAddArgs , want_group : bool) -> Result < () >
+  async fn handle_remove (args : SpaceRemoveArgs , want_group : bool) -> Result < () >
+  ```
+
+### `src/chats.rs` (Role: general, Lines: 236)
 - **Responsibility**: Core general logic in src/chats.rs
 - **Imports**: use crate :: cli :: { ChannelSubcommands , GroupSubcommands , SpaceCreateArgs , SpaceDeleteArgs , SpaceListArgs , } , use crate :: infra :: mtproto :: { connect_authorized , create_space , delete_space , list_spaces , resolve_space , CreateSpaceParams , SpaceInfo , } , use anyhow :: { bail , Result } , use colored :: Colorize , use serde :: Serialize 
 - **Public Functions & Signatures**:
@@ -24,16 +42,21 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn handle_group (sub : GroupSubcommands) -> Result < () >
   ```
 
-### `src/cli/chats.rs` (Role: cli, Lines: 77)
+### `src/cli/chats.rs` (Role: cli, Lines: 230)
 - **Responsibility**: Core cli logic in src/cli/chats.rs
-- **Imports**: use clap :: { Args , Subcommand } 
+- **Imports**: use crate :: infra :: mtproto :: AdminRight , use clap :: { Args , Subcommand , ValueEnum } 
 - **Types & Enums**:
   ```rust
   pub enum ChannelSubcommands
   pub enum GroupSubcommands
+  pub enum CliAdminRight
   pub struct SpaceCreateArgs
   pub struct SpaceDeleteArgs
   pub struct SpaceListArgs
+  pub struct SpacePromoteArgs
+  pub struct SpaceDemoteArgs
+  pub struct SpaceAddArgs
+  pub struct SpaceRemoveArgs
   ```
 
 ### `src/cli.rs` (Role: cli, Lines: 282)
@@ -183,6 +206,21 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core infra logic in src/infra/http.rs
 - **Imports**: pub use client :: BotApiClient 
 
+### `src/infra/mtproto/admin.rs` (Role: infra, Lines: 169)
+- **Responsibility**: Core infra logic in src/infra/mtproto/admin.rs
+- **Imports**: use super :: space_types :: { normalize_username , AdminRight , AdminRightsSpec , DeleteTarget , ResolvedSpace , } , use anyhow :: { bail , Context , Result } , use grammers_client :: peer :: Peer , use grammers_client :: { tl , Client } , use grammers_session :: types :: PeerRef 
+- **Types & Enums**:
+  ```rust
+  pub struct ResolvedUser
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  async fn resolve_user (client : & Client , raw : & str) -> Result < ResolvedUser >
+  async fn set_space_admin (client : & Client , space : & ResolvedSpace , user : & ResolvedUser , rights : & AdminRightsSpec ,) -> Result < () >
+  async fn add_space_members (client : & Client , space : & ResolvedSpace , users : & [ResolvedUser] , fwd_limit : i32 ,) -> Result < () >
+  async fn remove_space_member (client : & Client , space : & ResolvedSpace , user : & ResolvedUser ,) -> Result < () >
+  ```
+
 ### `src/infra/mtproto/botfather.rs` (Role: infra, Lines: 206)
 - **Responsibility**: Core infra logic in src/infra/mtproto/botfather.rs
 - **Imports**: use anyhow :: { bail , Context , Result } , use grammers_client :: message :: InputMessage , use grammers_client :: Client , use grammers_session :: types :: PeerRef , use std :: path :: Path , use std :: time :: Duration , use tokio :: time :: sleep 
@@ -202,9 +240,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn extract_token_from_botfather_response (text : & str) -> Option < String >
   ```
 
-### `src/infra/mtproto/channels.rs` (Role: infra, Lines: 322)
+### `src/infra/mtproto/channels.rs` (Role: infra, Lines: 379)
 - **Responsibility**: Core infra logic in src/infra/mtproto/channels.rs
-- **Imports**: use super :: space_types :: { normalize_username , parse_target_id , to_bot_api_id , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } , use anyhow :: { bail , Context , Result } , use grammers_client :: peer :: Peer , use grammers_client :: { tl , Client } 
+- **Imports**: use super :: space_types :: { extract_invite_hash , extract_tme_username , normalize_username , parse_target_id , to_bot_api_id , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } , use anyhow :: { bail , Context , Result } , use grammers_client :: peer :: Peer , use grammers_client :: { tl , Client } , use grammers_session :: types :: PeerRef 
 - **Public Functions & Signatures**:
   ```rust
   async fn create_space (client : & Client , params : CreateSpaceParams < '_ >) -> Result < SpaceInfo >
@@ -248,9 +286,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn load_or_create_session < P : AsRef < Path > > (path : P) -> Result < Arc < SqliteSession > >
   ```
 
-### `src/infra/mtproto/space_types.rs` (Role: infra, Lines: 125)
+### `src/infra/mtproto/space_types.rs` (Role: infra, Lines: 267)
 - **Responsibility**: Core infra logic in src/infra/mtproto/space_types.rs
-- **Imports**: use anyhow :: { bail , Result } , use serde :: Serialize 
+- **Imports**: use anyhow :: { bail , Result } , use grammers_session :: types :: PeerRef , use serde :: Serialize , use std :: collections :: BTreeSet 
 - **Types & Enums**:
   ```rust
   pub enum SpaceKind
@@ -258,18 +296,26 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   pub struct CreateSpaceParams
   pub enum DeleteTarget
   pub struct ResolvedSpace
+  pub enum AdminRight
+  pub struct AdminRightsSpec
   ```
 - **Public Functions & Signatures**:
   ```rust
   const fn label (self) -> & 'static str
+  const fn label (self) -> & 'static str
+  const fn all_standard () -> & 'static [Self]
+  fn has (& self , right : AdminRight) -> bool
+  fn enabled_names (& self) -> Vec < & 'static str >
   fn normalize_username (raw : & str) -> Result < String >
+  fn extract_invite_hash (raw : & str) -> Option < & str >
+  fn extract_tme_username (raw : & str) -> Option < & str >
   fn parse_target_id (raw : & str) -> Option < i64 >
   const fn to_bot_api_id (bare_id : i64 , kind : SpaceKind) -> i64
   ```
 
-### `src/infra/mtproto.rs` (Role: infra, Lines: 15)
+### `src/infra/mtproto.rs` (Role: infra, Lines: 20)
 - **Responsibility**: Core infra logic in src/infra/mtproto.rs
-- **Imports**: pub use botfather :: BotFatherClient , pub use channels :: { create_space , delete_space , list_spaces , resolve_space } , pub use chat :: { connect_authorized , read_latest , resolve_peer , send_and_wait } , pub use client :: MtprotoEngine , pub use space_types :: { normalize_username , parse_target_id , to_bot_api_id , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } 
+- **Imports**: pub use admin :: { add_space_members , remove_space_member , resolve_user , set_space_admin , ResolvedUser , } , pub use botfather :: BotFatherClient , pub use channels :: { create_space , delete_space , list_spaces , resolve_space } , pub use chat :: { connect_authorized , read_latest , resolve_peer , send_and_wait } , pub use client :: MtprotoEngine , pub use space_types :: { extract_invite_hash , extract_tme_username , normalize_username , parse_target_id , to_bot_api_id , AdminRight , AdminRightsSpec , CreateSpaceParams , DeleteTarget , ResolvedSpace , SpaceInfo , SpaceKind , } 
 
 ### `src/infra.rs` (Role: infra, Lines: 7)
 - **Responsibility**: Core infra logic in src/infra.rs

@@ -1,12 +1,13 @@
 //! `MTProto` operations for creating, listing, and deleting Telegram channels and groups.
 
 use super::space_types::{
-    normalize_username, parse_target_id, to_bot_api_id, CreateSpaceParams, DeleteTarget,
-    ResolvedSpace, SpaceInfo, SpaceKind,
+    extract_invite_hash, extract_tme_username, normalize_username, parse_target_id, to_bot_api_id,
+    CreateSpaceParams, DeleteTarget, ResolvedSpace, SpaceInfo, SpaceKind,
 };
 use anyhow::{bail, Context, Result};
 use grammers_client::peer::Peer;
 use grammers_client::{tl, Client};
+use grammers_session::types::PeerRef;
 
 /// Creates a new broadcast channel or supergroup (private by default, or public with username).
 pub async fn create_space(client: &Client, params: CreateSpaceParams<'_>) -> Result<SpaceInfo> {
@@ -104,14 +105,14 @@ pub async fn list_spaces(client: &Client, want_group: bool) -> Result<Vec<SpaceI
     let mut out = Vec::new();
     let mut dialogs = client.iter_dialogs();
     while let Some(dialog) = dialogs.next().await? {
-        if let Some(resolved) = peer_to_resolved(dialog.peer(), want_group) {
+        if let Some(resolved) = peer_to_resolved(dialog.peer(), want_group).await? {
             out.push(resolved.info);
         }
     }
     Ok(out)
 }
 
-/// Resolves a channel or group by `@username`, numeric ID, or exact title.
+/// Resolves a channel or group by invite link, `@username`, `t.me/<user>`, ID, or exact title.
 pub async fn resolve_space(
     client: &Client,
     target: &str,
@@ -122,13 +123,20 @@ pub async fn resolve_space(
         bail!("Target cannot be empty");
     }
 
+    if let Some(hash) = extract_invite_hash(trimmed) {
+        return resolve_by_invite_hash(client, hash, want_group).await;
+    }
+
     if let Some(found) = find_in_dialogs(client, trimmed, want_group).await? {
         return Ok(found);
     }
 
-    if let Some(uname) = trimmed.strip_prefix('@') {
+    let username = trimmed
+        .strip_prefix('@')
+        .or_else(|| extract_tme_username(trimmed));
+    if let Some(uname) = username {
         if let Some(peer) = client.resolve_username(uname).await? {
-            if let Some(resolved) = peer_to_resolved(&peer, want_group) {
+            if let Some(resolved) = peer_to_resolved(&peer, want_group).await? {
                 return Ok(resolved);
             }
             let expected = if want_group { "group" } else { "channel" };
@@ -140,18 +148,52 @@ pub async fn resolve_space(
     bail!("No {kind_label} found matching '{trimmed}'")
 }
 
+async fn resolve_by_invite_hash(
+    client: &Client,
+    hash: &str,
+    want_group: bool,
+) -> Result<ResolvedSpace> {
+    let req = tl::functions::messages::CheckChatInvite {
+        hash: hash.to_string(),
+    };
+    let invite = client
+        .invoke(&req)
+        .await
+        .with_context(|| format!("Failed to check invite link +{hash}"))?;
+
+    let chat = match invite {
+        tl::enums::ChatInvite::Already(c) => c.chat,
+        tl::enums::ChatInvite::Peek(c) => c.chat,
+        tl::enums::ChatInvite::Invite(info) => {
+            bail!(
+                "You are not a member of '{}' yet. Join it in Telegram before running this command.",
+                info.title
+            );
+        }
+    };
+
+    let peer = Peer::from_raw(client, chat);
+    if let Some(resolved) = peer_to_resolved(&peer, want_group).await? {
+        return Ok(resolved);
+    }
+    let expected = if want_group { "group" } else { "channel" };
+    bail!("Invite link +{hash} does not point to a {expected}")
+}
+
 async fn find_in_dialogs(
     client: &Client,
     trimmed: &str,
     want_group: bool,
 ) -> Result<Option<ResolvedSpace>> {
     let target_id = parse_target_id(trimmed);
-    let clean_user = trimmed.strip_prefix('@');
+    let clean_user = trimmed
+        .strip_prefix('@')
+        .or_else(|| extract_tme_username(trimmed));
     let mut title_matches = Vec::new();
     let mut dialogs = client.iter_dialogs();
 
     while let Some(dialog) = dialogs.next().await? {
-        let Some(resolved) = peer_to_resolved(dialog.peer(), want_group) else {
+        let Some(resolved) = peer_to_resolved(dialog.peer(), want_group).await? else {
             continue;
         };
         if matches_dialog(&resolved, target_id, clean_user, trimmed) {
@@ -266,15 +308,28 @@ async fn export_channel_invite(
     Some(invite.link)
 }
 
-fn peer_to_resolved(peer: &Peer, want_group: bool) -> Option<ResolvedSpace> {
-    match peer {
-        Peer::Channel(ch) if !want_group => Some(channel_to_resolved(&ch.raw, SpaceKind::Channel)),
-        Peer::Group(gr) if want_group => group_to_resolved(&gr.raw),
+async fn peer_to_resolved(peer: &Peer, want_group: bool) -> Result<Option<ResolvedSpace>> {
+    let peer_ref = peer
+        .to_ref()
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to convert peer to PeerRef: {e}"))?;
+    let Some(peer_ref) = peer_ref else {
+        return Ok(None);
+    };
+    Ok(match peer {
+        Peer::Channel(ch) if !want_group => {
+            Some(channel_to_resolved(&ch.raw, SpaceKind::Channel, peer_ref))
+        }
+        Peer::Group(gr) if want_group => group_to_resolved(&gr.raw, peer_ref),
         _ => None,
-    }
+    })
 }
 
-fn channel_to_resolved(ch: &tl::types::Channel, kind: SpaceKind) -> ResolvedSpace {
+fn channel_to_resolved(
+    ch: &tl::types::Channel,
+    kind: SpaceKind,
+    peer_ref: PeerRef,
+) -> ResolvedSpace {
     let username = ch.username.clone();
     let visibility = if username.is_some() {
         "public"
@@ -296,13 +351,14 @@ fn channel_to_resolved(ch: &tl::types::Channel, kind: SpaceKind) -> ResolvedSpac
             id: ch.id,
             access_hash: ch.access_hash.unwrap_or(0),
         },
+        peer_ref,
     }
 }
 
-fn group_to_resolved(raw: &tl::enums::Chat) -> Option<ResolvedSpace> {
+fn group_to_resolved(raw: &tl::enums::Chat, peer_ref: PeerRef) -> Option<ResolvedSpace> {
     match raw {
         tl::enums::Chat::Channel(ch) if !ch.broadcast => {
-            Some(channel_to_resolved(ch, SpaceKind::Supergroup))
+            Some(channel_to_resolved(ch, SpaceKind::Supergroup, peer_ref))
         }
         tl::enums::Chat::Chat(ch) => Some(ResolvedSpace {
             info: SpaceInfo {
@@ -316,6 +372,7 @@ fn group_to_resolved(raw: &tl::enums::Chat) -> Option<ResolvedSpace> {
                 invite_link: None,
             },
             target: DeleteTarget::BasicChat { id: ch.id },
+            peer_ref,
         }),
         _ => None,
     }
