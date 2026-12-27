@@ -75,7 +75,7 @@ fn extract_json_u64(raw: &str, key: &str) -> Option<u64> {
         .trim_start();
     let digits: String = after_colon
         .chars()
-        .take_while(|c| c.is_ascii_digit())
+        .take_while(char::is_ascii_digit)
         .collect();
     if digits.is_empty() {
         return None;
