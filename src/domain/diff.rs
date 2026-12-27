@@ -206,6 +206,42 @@ fn diff_settings(desired: &BotSpec, actions: &mut Vec<DiffAction>) {
     }
 }
 
+fn diff_desired_command(cmd: &CommandSpec, remote_cmds: &[CommandSpec]) -> (CommandDiff, bool) {
+    let clean = cmd.command.strip_prefix('/').unwrap_or(&cmd.command);
+    let remote_match = remote_cmds
+        .iter()
+        .find(|rc| rc.command.strip_prefix('/').unwrap_or(&rc.command) == clean);
+    match remote_match {
+        None => (
+            CommandDiff {
+                command: clean.to_string(),
+                old_description: None,
+                new_description: Some(cmd.description.clone()),
+                change_type: ChangeType::Add,
+            },
+            true,
+        ),
+        Some(rc) if rc.description != cmd.description => (
+            CommandDiff {
+                command: clean.to_string(),
+                old_description: Some(rc.description.clone()),
+                new_description: Some(cmd.description.clone()),
+                change_type: ChangeType::Modify,
+            },
+            true,
+        ),
+        Some(_) => (
+            CommandDiff {
+                command: clean.to_string(),
+                old_description: Some(cmd.description.clone()),
+                new_description: Some(cmd.description.clone()),
+                change_type: ChangeType::Unchanged,
+            },
+            false,
+        ),
+    }
+}
+
 fn diff_commands(
     desired_cmds: &[CommandSpec],
     remote_cmds: &[CommandSpec],
@@ -215,39 +251,9 @@ fn diff_commands(
     let mut has_changes = false;
 
     for cmd in desired_cmds {
-        let clean = cmd.command.strip_prefix('/').unwrap_or(&cmd.command);
-        let remote_match = remote_cmds
-            .iter()
-            .find(|rc| rc.command.strip_prefix('/').unwrap_or(&rc.command) == clean);
-
-        match remote_match {
-            None => {
-                has_changes = true;
-                diffs.push(CommandDiff {
-                    command: clean.to_string(),
-                    old_description: None,
-                    new_description: Some(cmd.description.clone()),
-                    change_type: ChangeType::Add,
-                });
-            }
-            Some(rc) if rc.description != cmd.description => {
-                has_changes = true;
-                diffs.push(CommandDiff {
-                    command: clean.to_string(),
-                    old_description: Some(rc.description.clone()),
-                    new_description: Some(cmd.description.clone()),
-                    change_type: ChangeType::Modify,
-                });
-            }
-            Some(_) => {
-                diffs.push(CommandDiff {
-                    command: clean.to_string(),
-                    old_description: Some(cmd.description.clone()),
-                    new_description: Some(cmd.description.clone()),
-                    change_type: ChangeType::Unchanged,
-                });
-            }
-        }
+        let (diff, changed) = diff_desired_command(cmd, remote_cmds);
+        has_changes |= changed;
+        diffs.push(diff);
     }
 
     for rc in remote_cmds {

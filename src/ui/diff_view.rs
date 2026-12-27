@@ -1,5 +1,70 @@
-use crate::domain::diff::{BotDiff, ChangeType};
+use crate::domain::diff::{BotDiff, ChangeType, CommandDiff, FieldDiff};
 use colored::Colorize;
+
+fn render_field_diff(f: &FieldDiff) {
+    match f.change_type {
+        ChangeType::Add => {
+            let val = f.new_value.as_deref().unwrap_or("");
+            println!(
+                "  {} {}: {}",
+                "+".green().bold(),
+                f.field.bold(),
+                val.green()
+            );
+        }
+        ChangeType::Modify => {
+            let old = f.old_value.as_deref().unwrap_or("[none]");
+            let new = f.new_value.as_deref().unwrap_or("");
+            println!(
+                "  {} {}: {} -> {}",
+                "~".yellow().bold(),
+                f.field.bold(),
+                old.red(),
+                new.green()
+            );
+        }
+        ChangeType::Delete => {
+            let old = f.old_value.as_deref().unwrap_or("");
+            println!("  {} {}: {}", "-".red().bold(), f.field.bold(), old.red());
+        }
+        ChangeType::Unchanged => {}
+    }
+}
+
+fn render_command_diff(c: &CommandDiff) {
+    match c.change_type {
+        ChangeType::Add => {
+            let desc = c.new_description.as_deref().unwrap_or("");
+            println!(
+                "  {} /{} - {}",
+                "+".green().bold(),
+                c.command.green().bold(),
+                desc.green()
+            );
+        }
+        ChangeType::Modify => {
+            let old = c.old_description.as_deref().unwrap_or("");
+            let new = c.new_description.as_deref().unwrap_or("");
+            println!(
+                "  {} /{} - {} -> {}",
+                "~".yellow().bold(),
+                c.command.yellow().bold(),
+                old.red(),
+                new.green()
+            );
+        }
+        ChangeType::Delete => {
+            let old = c.old_description.as_deref().unwrap_or("");
+            println!(
+                "  {} /{} - {}",
+                "-".red().bold(),
+                c.command.red().bold(),
+                old.red()
+            );
+        }
+        ChangeType::Unchanged => {}
+    }
+}
 
 pub fn render_diff(diff: &BotDiff) {
     let title = diff
@@ -24,67 +89,9 @@ pub fn render_diff(diff: &BotDiff) {
     );
 
     for f in &diff.fields {
-        match f.change_type {
-            ChangeType::Add => {
-                let val = f.new_value.as_deref().unwrap_or("");
-                println!(
-                    "  {} {}: {}",
-                    "+".green().bold(),
-                    f.field.bold(),
-                    val.green()
-                );
-            }
-            ChangeType::Modify => {
-                let old = f.old_value.as_deref().unwrap_or("[none]");
-                let new = f.new_value.as_deref().unwrap_or("");
-                println!(
-                    "  {} {}: {} -> {}",
-                    "~".yellow().bold(),
-                    f.field.bold(),
-                    old.red(),
-                    new.green()
-                );
-            }
-            ChangeType::Delete => {
-                let old = f.old_value.as_deref().unwrap_or("");
-                println!("  {} {}: {}", "-".red().bold(), f.field.bold(), old.red());
-            }
-            ChangeType::Unchanged => {}
-        }
+        render_field_diff(f);
     }
-
     for c in &diff.commands {
-        match c.change_type {
-            ChangeType::Add => {
-                let desc = c.new_description.as_deref().unwrap_or("");
-                println!(
-                    "  {} /{} - {}",
-                    "+".green().bold(),
-                    c.command.green().bold(),
-                    desc.green()
-                );
-            }
-            ChangeType::Modify => {
-                let old = c.old_description.as_deref().unwrap_or("");
-                let new = c.new_description.as_deref().unwrap_or("");
-                println!(
-                    "  {} /{} - {} -> {}",
-                    "~".yellow().bold(),
-                    c.command.yellow().bold(),
-                    old.red(),
-                    new.green()
-                );
-            }
-            ChangeType::Delete => {
-                let old = c.old_description.as_deref().unwrap_or("");
-                println!(
-                    "  {} /{} - {}",
-                    "-".red().bold(),
-                    c.command.red().bold(),
-                    old.red()
-                );
-            }
-            ChangeType::Unchanged => {}
-        }
+        render_command_diff(c);
     }
 }

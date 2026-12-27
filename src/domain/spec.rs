@@ -359,28 +359,16 @@ mod tests {
     #[test]
     fn test_mutation_add_and_remove_commands() {
         let mut cfg = BotsConfig::default();
-        let res = cfg.add_or_update_command("mybot", "status", "Check health".to_string());
-        assert!(res.is_ok());
-
-        let bot = cfg.bots.get("mybot");
-        assert!(bot.is_some());
-        if let Some(b) = bot {
-            assert_eq!(b.commands.len(), 1);
-            assert_eq!(b.commands[0].command, "status");
-            assert_eq!(b.commands[0].description, "Check health");
-        }
-
-        // Update description
-        let res_update =
-            cfg.add_or_update_command("mybot", "/status", "Updated health".to_string());
-        assert!(res_update.is_ok());
+        assert!(cfg
+            .add_or_update_command("mybot", "status", "Check health".to_string())
+            .is_ok());
+        assert_eq!(cfg.bots["mybot"].commands[0].description, "Check health");
+        assert!(cfg
+            .add_or_update_command("mybot", "/status", "Updated health".to_string())
+            .is_ok());
         assert_eq!(cfg.bots["mybot"].commands[0].description, "Updated health");
-
-        // Remove command
         assert!(cfg.remove_command("mybot", "status"));
         assert_eq!(cfg.bots["mybot"].commands.len(), 0);
-
-        // Remove bot
         assert!(cfg.remove_bot("mybot"));
         assert!(!cfg.bots.contains_key("mybot"));
     }

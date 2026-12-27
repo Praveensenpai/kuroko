@@ -99,7 +99,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn apply_action (bot_id : & str , bot_spec : & BotSpec , action : & DiffAction , http : & BotApiClient , http_only : bool , mtproto : & mut Option < MtprotoEngine > ,) -> Result < () >
   ```
 
-### `src/domain/diff.rs` (Role: domain, Lines: 329)
+### `src/domain/diff.rs` (Role: domain, Lines: 335)
 - **Responsibility**: Core domain logic in src/domain/diff.rs
 - **Imports**: use super :: spec :: { BotSpec , CommandSpec } , use serde :: { Deserialize , Serialize } 
 - **Types & Enums**:
@@ -117,7 +117,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn compute (bot_id : & str , desired : & BotSpec , remote : & RemoteBotState) -> Self
   ```
 
-### `src/domain/spec.rs` (Role: domain, Lines: 401)
+### `src/domain/spec.rs` (Role: domain, Lines: 389)
 - **Responsibility**: Core domain logic in src/domain/spec.rs
 - **Imports**: use anyhow :: { bail , Context , Result } , use serde :: { Deserialize , Serialize } , use std :: collections :: BTreeMap , use std :: fs , use std :: path :: { Path , PathBuf } 
 - **Types & Enums**:
@@ -265,7 +265,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn delete_space (client : & Client , space : & ResolvedSpace) -> Result < () >
   ```
 
-### `src/infra/mtproto/chat.rs` (Role: infra, Lines: 145)
+### `src/infra/mtproto/chat.rs` (Role: infra, Lines: 152)
 - **Responsibility**: Core infra logic in src/infra/mtproto/chat.rs
 - **Imports**: use crate :: infra :: config :: KurokoConfig , use crate :: infra :: mtproto :: MtprotoEngine , use anyhow :: { bail , Context , Result } , use grammers_client :: message :: Message , use grammers_client :: tl , use grammers_client :: Client , use grammers_session :: types :: PeerRef , use std :: time :: { Duration , Instant } , use tokio :: time :: sleep 
 - **Public Functions & Signatures**:
@@ -373,11 +373,11 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ### `src/lib.rs` (Role: general, Lines: 7)
 - **Responsibility**: Core general logic in src/lib.rs
 
-### `src/main.rs` (Role: general, Lines: 352)
+### `src/main.rs` (Role: general, Lines: 341)
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use anyhow :: { Context , Result } , use clap :: Parser , use colored :: Colorize , use kuroko :: cli :: { ApplyArgs , Cli , Commands , DiffArgs , InitArgs , ListArgs , LoginArgs , NewArgs , ReadArgs , SendArgs , UpdateArgs , } , use kuroko :: controller :: { apply_action , compute_single_diff , select_target_bots } , use kuroko :: domain :: diff :: BotDiff , use kuroko :: domain :: spec :: BotsConfig , use kuroko :: infra :: config :: KurokoConfig , use kuroko :: infra :: http :: BotApiClient , use kuroko :: infra :: mtproto :: { BotFatherClient , MtprotoEngine } , use kuroko :: infra :: Updater , use kuroko :: ui :: table :: FleetBotRow , use kuroko :: ui :: { print_update_report , render_diff , render_fleet_table } , use std :: fs , use std :: time :: Duration 
 
-### `src/mutate.rs` (Role: general, Lines: 299)
+### `src/mutate.rs` (Role: general, Lines: 272)
 - **Responsibility**: Core general logic in src/mutate.rs
 - **Imports**: use anyhow :: { bail , Context , Result } , use colored :: Colorize , use std :: fs , use std :: path :: Path , use crate :: cli :: { BotRmArgs , BotSetArgs , CmdAddArgs , CmdListArgs , CmdRmArgs , ImportArgs } , use crate :: domain :: spec :: { BotsConfig , TextSpec } , use crate :: infra :: config :: resolve_bots_config_path , use crate :: infra :: http :: client :: BotApiClient 
 - **Public Functions & Signatures**:
@@ -390,9 +390,9 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   async fn handle_import (args : ImportArgs) -> Result < () >
   ```
 
-### `src/ui/diff_view.rs` (Role: tui, Lines: 90)
+### `src/ui/diff_view.rs` (Role: tui, Lines: 97)
 - **Responsibility**: Core tui logic in src/ui/diff_view.rs
-- **Imports**: use crate :: domain :: diff :: { BotDiff , ChangeType } , use colored :: Colorize 
+- **Imports**: use crate :: domain :: diff :: { BotDiff , ChangeType , CommandDiff , FieldDiff } , use colored :: Colorize 
 - **Public Functions & Signatures**:
   ```rust
   fn render_diff (diff : & BotDiff)
@@ -428,9 +428,10 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 3. **Persistence / I/O**: Domain logic calls infra for disk/terminal I/O.
 4. **Exit**: Graceful termination with standard exit codes.
 
-## 5. Verification Commands
+## 5. Build, Test & Lint Gates (Not Runtime Verification)
 ```bash
 cargo build --release --target x86_64-unknown-linux-gnu
 cargo test --all-targets
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
+# Gates only; verify changed behavior by running the app/binary/UI.
 ```

@@ -44,6 +44,38 @@ pub async fn resolve_peer(client: &Client, username: &str) -> Result<PeerRef> {
         .with_context(|| format!("@{clean} PeerRef missing"))
 }
 
+fn render_inline_button(out: &mut String, btn: tl::enums::KeyboardButton) {
+    use std::fmt::Write as _;
+    match btn {
+        tl::enums::KeyboardButton::Callback(cb) => {
+            let data = String::from_utf8_lossy(&cb.data);
+            let _ = writeln!(out, "   [button] \"{}\" data=\"{data}\"", cb.text);
+        }
+        other => {
+            let _ = writeln!(out, "   [button] {other:?}");
+        }
+    }
+}
+
+fn render_inline_markup(out: &mut String, markup: tl::types::ReplyInlineMarkup) {
+    for tl::enums::KeyboardButtonRow::Row(row) in markup.rows {
+        for btn in row.buttons {
+            render_inline_button(out, btn);
+        }
+    }
+}
+
+fn render_keyboard_markup(out: &mut String, markup: tl::types::ReplyKeyboardMarkup) {
+    use std::fmt::Write as _;
+    for tl::enums::KeyboardButtonRow::Row(row) in markup.rows {
+        for btn in row.buttons {
+            if let tl::enums::KeyboardButton::Button(b) = btn {
+                let _ = writeln!(out, "   [key] \"{}\"", b.text);
+            }
+        }
+    }
+}
+
 /// Renders a message as text plus any inline buttons and their callback data.
 #[must_use]
 pub fn render_message(msg: &Message) -> String {
@@ -53,33 +85,8 @@ pub fn render_message(msg: &Message) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "[{who}] {}", msg.text());
     match msg.reply_markup() {
-        Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(markup)) => {
-            for row in markup.rows {
-                let tl::enums::KeyboardButtonRow::Row(r) = row;
-                for btn in r.buttons {
-                    match btn {
-                        tl::enums::KeyboardButton::Callback(cb) => {
-                            let data = String::from_utf8_lossy(&cb.data);
-                            let text = cb.text;
-                            let _ = writeln!(out, "   [button] \"{text}\" data=\"{data}\"");
-                        }
-                        other => {
-                            let _ = writeln!(out, "   [button] {other:?}");
-                        }
-                    }
-                }
-            }
-        }
-        Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup)) => {
-            for row in markup.rows {
-                let tl::enums::KeyboardButtonRow::Row(r) = row;
-                for btn in r.buttons {
-                    if let tl::enums::KeyboardButton::Button(b) = btn {
-                        let _ = writeln!(out, "   [key] \"{}\"", b.text);
-                    }
-                }
-            }
-        }
+        Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(m)) => render_inline_markup(&mut out, m),
+        Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(m)) => render_keyboard_markup(&mut out, m),
         Some(
             tl::enums::ReplyMarkup::ReplyKeyboardHide(_)
             | tl::enums::ReplyMarkup::ReplyKeyboardForceReply(_),

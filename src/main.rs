@@ -176,64 +176,53 @@ async fn handle_apply(args: ApplyArgs) -> Result<()> {
     Ok(())
 }
 
+async fn query_bot_row(bot_id: &str, bot_spec: &kuroko::domain::spec::BotSpec) -> FleetBotRow {
+    let fallback = |username: &str, sync_status: &str| FleetBotRow {
+        bot_id: bot_id.to_string(),
+        username: username.to_string(),
+        name: bot_spec.name.clone().unwrap_or_default(),
+        commands_count: bot_spec.commands.len(),
+        avatar_status: "-".to_string(),
+        sync_status: sync_status.to_string(),
+    };
+    let Some(token) = bot_spec.resolve_token() else {
+        return fallback("[No Token]", "No Token");
+    };
+    let Ok(remote) = BotApiClient::new(&token).fetch_remote_state().await else {
+        return fallback("[Error]", "API Error");
+    };
+    let diff = BotDiff::compute(bot_id, bot_spec, &remote);
+    let sync_status = if diff.is_in_sync() {
+        "Synced"
+    } else {
+        "Diverged"
+    };
+    FleetBotRow {
+        bot_id: bot_id.to_string(),
+        username: remote.username.unwrap_or_else(|| "Unknown".to_string()),
+        name: remote
+            .name
+            .or_else(|| bot_spec.name.clone())
+            .unwrap_or_default(),
+        commands_count: remote.commands.len(),
+        avatar_status: if bot_spec.avatar.is_some() {
+            "Configured"
+        } else {
+            "-"
+        }
+        .to_string(),
+        sync_status: sync_status.to_string(),
+    }
+}
+
 async fn handle_list(args: ListArgs) -> Result<()> {
     let path = kuroko::infra::config::resolve_bots_config_path(&args.config);
     let config = BotsConfig::from_file(&path)?;
     let mut rows = Vec::new();
 
     println!("Querying status for {} bot(s)...", config.bots.len());
-
     for (bot_id, bot_spec) in &config.bots {
-        let Some(token) = bot_spec.resolve_token() else {
-            rows.push(FleetBotRow {
-                bot_id: bot_id.clone(),
-                username: "[No Token]".to_string(),
-                name: bot_spec.name.clone().unwrap_or_default(),
-                commands_count: bot_spec.commands.len(),
-                avatar_status: "-".to_string(),
-                sync_status: "No Token".to_string(),
-            });
-            continue;
-        };
-
-        let client = BotApiClient::new(&token);
-        match client.fetch_remote_state().await {
-            Ok(remote) => {
-                let diff = BotDiff::compute(bot_id, bot_spec, &remote);
-                let sync_status = if diff.is_in_sync() {
-                    "Synced".to_string()
-                } else {
-                    "Diverged".to_string()
-                };
-
-                rows.push(FleetBotRow {
-                    bot_id: bot_id.clone(),
-                    username: remote.username.unwrap_or_else(|| "Unknown".to_string()),
-                    name: remote
-                        .name
-                        .or_else(|| bot_spec.name.clone())
-                        .unwrap_or_default(),
-                    commands_count: remote.commands.len(),
-                    avatar_status: if bot_spec.avatar.is_some() {
-                        "Configured"
-                    } else {
-                        "-"
-                    }
-                    .to_string(),
-                    sync_status,
-                });
-            }
-            Err(_) => {
-                rows.push(FleetBotRow {
-                    bot_id: bot_id.clone(),
-                    username: "[Error]".to_string(),
-                    name: bot_spec.name.clone().unwrap_or_default(),
-                    commands_count: bot_spec.commands.len(),
-                    avatar_status: "-".to_string(),
-                    sync_status: "API Error".to_string(),
-                });
-            }
-        }
+        rows.push(query_bot_row(bot_id, bot_spec).await);
     }
 
     render_fleet_table(&rows);

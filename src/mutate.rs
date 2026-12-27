@@ -225,75 +225,48 @@ pub async fn handle_import(args: ImportArgs) -> Result<()> {
     Ok(())
 }
 
+fn read_ryoiki_token(home: &str) -> Option<String> {
+    let content = fs::read_to_string(Path::new(home).join(".config/ryoiki/telegram.json")).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&content).ok()?;
+    val.get("bot_token")?.as_str().map(str::to_string)
+}
+
+fn read_tayori_token(home: &str) -> Option<String> {
+    let content = fs::read_to_string(Path::new(home).join(".config/tayori/config.toml")).ok()?;
+    let line = content.lines().find(|l| l.contains("bot_token"))?;
+    let tok = line.split('=').nth(1)?;
+    Some(tok.trim().trim_matches('"').trim_matches('\'').to_string())
+}
+
+async fn apply_remote_bot(config: &mut BotsConfig, id: &str, token_env: &str, token: &str) {
+    let Ok(remote) = BotApiClient::new(token).fetch_remote_state().await else {
+        return;
+    };
+    println!(
+        "  Found {id} bot: @{}",
+        remote.username.as_deref().unwrap_or("unknown").cyan()
+    );
+    let bot = config.get_or_create_bot(id);
+    bot.name = remote.name;
+    bot.token = Some(token_env.to_string());
+    bot.description = remote
+        .description
+        .filter(|d| !d.is_empty())
+        .map(|text| TextSpec { text });
+    bot.short_description = remote
+        .short_description
+        .filter(|d| !d.is_empty())
+        .map(|text| TextSpec { text });
+    bot.commands = remote.commands;
+}
+
 async fn import_host_bots(config: &mut BotsConfig) -> Result<()> {
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-
-    // 1. Ryoiki Bot
-    let ryoiki_json = Path::new(&home).join(".config/ryoiki/telegram.json");
-    if ryoiki_json.exists() {
-        if let Ok(content) = fs::read_to_string(&ryoiki_json) {
-            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                if let Some(token) = val.get("bot_token").and_then(|t| t.as_str()) {
-                    let client = BotApiClient::new(token);
-                    if let Ok(remote) = client.fetch_remote_state().await {
-                        println!(
-                            "  Found Ryoiki bot: @{}",
-                            remote.username.as_deref().unwrap_or("unknown").cyan()
-                        );
-                        let bot = config.get_or_create_bot("ryoiki");
-                        bot.name = remote.name;
-                        bot.token = Some("env:RYOIKI_BOT_TOKEN".to_string());
-                        if let Some(desc) = remote.description {
-                            if !desc.is_empty() {
-                                bot.description = Some(TextSpec { text: desc });
-                            }
-                        }
-                        if let Some(short) = remote.short_description {
-                            if !short.is_empty() {
-                                bot.short_description = Some(TextSpec { text: short });
-                            }
-                        }
-                        bot.commands = remote.commands;
-                    }
-                }
-            }
-        }
+    if let Some(tok) = read_ryoiki_token(&home) {
+        apply_remote_bot(config, "ryoiki", "env:RYOIKI_BOT_TOKEN", &tok).await;
     }
-
-    // 2. Tayori Bot
-    let tayori_toml = Path::new(&home).join(".config/tayori/config.toml");
-    if tayori_toml.exists() {
-        if let Ok(content) = fs::read_to_string(&tayori_toml) {
-            for line in content.lines() {
-                if line.contains("bot_token") {
-                    if let Some(tok) = line.split('=').nth(1) {
-                        let clean_tok = tok.trim().trim_matches('"').trim_matches('\'');
-                        let client = BotApiClient::new(clean_tok);
-                        if let Ok(remote) = client.fetch_remote_state().await {
-                            println!(
-                                "  Found Tayori bot: @{}",
-                                remote.username.as_deref().unwrap_or("unknown").cyan()
-                            );
-                            let bot = config.get_or_create_bot("tayori");
-                            bot.name = remote.name;
-                            bot.token = Some("env:TAYORI_BOT_TOKEN".to_string());
-                            if let Some(desc) = remote.description {
-                                if !desc.is_empty() {
-                                    bot.description = Some(TextSpec { text: desc });
-                                }
-                            }
-                            if let Some(short) = remote.short_description {
-                                if !short.is_empty() {
-                                    bot.short_description = Some(TextSpec { text: short });
-                                }
-                            }
-                            bot.commands = remote.commands;
-                        }
-                    }
-                }
-            }
-        }
+    if let Some(tok) = read_tayori_token(&home) {
+        apply_remote_bot(config, "tayori", "env:TAYORI_BOT_TOKEN", &tok).await;
     }
-
     Ok(())
 }
