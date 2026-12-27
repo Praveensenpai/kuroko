@@ -1,3 +1,5 @@
+mod auto_update;
+
 use anyhow::{Context, Result};
 use clap::Parser;
 use colored::Colorize;
@@ -20,7 +22,17 @@ use std::time::Duration;
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    let update_rx = if matches!(cli.command, Commands::Update(_)) {
+        None
+    } else {
+        auto_update::spawn_background_check()
+    };
+    let result = dispatch(cli).await;
+    auto_update::report_if_ready(update_rx);
+    result
+}
 
+async fn dispatch(cli: Cli) -> Result<()> {
     match cli.command {
         Commands::Init(args) => handle_init(&args)?,
         Commands::Diff(args) => handle_diff(args).await?,

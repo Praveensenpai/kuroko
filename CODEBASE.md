@@ -15,6 +15,15 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ## 3. Module & Interface Skeleton
 
+### `src/auto_update.rs` (Role: general, Lines: 247)
+- **Responsibility**: Core general logic in src/auto_update.rs
+- **Imports**: use std :: env , use std :: fs , use std :: io :: { self , IsTerminal } , use std :: path :: { Path , PathBuf } , use std :: process :: Command , use std :: sync :: mpsc :: { self , Receiver } , use std :: thread , use std :: time :: { SystemTime , UNIX_EPOCH } 
+- **Public Functions & Signatures**:
+  ```rust
+  fn spawn_background_check () -> Option < Receiver < String > >
+  fn report_if_ready (rx : Option < Receiver < String > >)
+  ```
+
 ### `src/chats/admin.rs` (Role: general, Lines: 246)
 - **Responsibility**: Core general logic in src/chats/admin.rs
 - **Imports**: use super :: members :: format_user_label , use crate :: cli :: { SpaceDemoteArgs , SpacePromoteArgs } , use crate :: infra :: mtproto :: { connect_authorized , resolve_space , resolve_user , set_space_admin , AdminRight , AdminRightsSpec , } , use anyhow :: { bail , Result } , use colored :: Colorize , use serde :: Serialize , use std :: collections :: BTreeSet 
@@ -373,7 +382,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ### `src/lib.rs` (Role: general, Lines: 7)
 - **Responsibility**: Core general logic in src/lib.rs
 
-### `src/main.rs` (Role: general, Lines: 341)
+### `src/main.rs` (Role: general, Lines: 353)
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use anyhow :: { Context , Result } , use clap :: Parser , use colored :: Colorize , use kuroko :: cli :: { ApplyArgs , Cli , Commands , DiffArgs , InitArgs , ListArgs , LoginArgs , NewArgs , ReadArgs , SendArgs , UpdateArgs , } , use kuroko :: controller :: { apply_action , compute_single_diff , select_target_bots } , use kuroko :: domain :: diff :: BotDiff , use kuroko :: domain :: spec :: BotsConfig , use kuroko :: infra :: config :: KurokoConfig , use kuroko :: infra :: http :: BotApiClient , use kuroko :: infra :: mtproto :: { BotFatherClient , MtprotoEngine } , use kuroko :: infra :: Updater , use kuroko :: ui :: table :: FleetBotRow , use kuroko :: ui :: { print_update_report , render_diff , render_fleet_table } , use std :: fs , use std :: time :: Duration 
 
